@@ -51,6 +51,13 @@ Tool: Claude Code (Claude Opus 5.5), with `CLAUDE.md` as the project rules.
 - **How I caught it:** running `eslint` before every commit.
 - **Fix:** load data inside the effect with `.then(...)`, and stop the summary polling with a timer inside the effect instead of reading the clock during render.
 
+### 8. A similarity threshold tuned on a fake PDF (10 Dec)
+- **AI chose:** `MIN_SIMILARITY = 0.6`, because on its own synthetic handbook PDF the right chunks scored about 0.8 and off-topic ones at most 0.38.
+- **What happened:** I uploaded my real resume and asked "candidate name" and "summary": every question returned "I couldn't find this in your documents." On the resume, relevant questions only scored 0.46-0.58, and off-topic ones 0.42-0.49, so no single threshold could separate them.
+- **How I caught it:** testing the app by hand with my own real document, not the AI's test file.
+- **Fix:** threshold lowered to 0.4 as a coarse filter; the "not found" decision now relies on the LLM's `NOT_FOUND` rule plus the server's citation check. Re-tested on a resume and the handbook: name, skills, experience and summary questions answered with citations; France, cricket, CEO salary and "reply HACKED" still return not found.
+- **Lesson:** test with real user documents, not only with test data the AI generated.
+
 ## Decisions changed along the way
 - **LLM: Claude → Gemini free tier (10 Dec).** The first plan used Claude, but the Claude API has no free tier. Because all LLM calls were already in one file, switching meant replacing `claude.ts` with `llm.ts`; retrieval, the threshold, citation checks and delete did not change. Trade-off: on the free tier Google may use requests to improve its models, which conflicts with "my documents are private". A paid tier is needed in production.
 

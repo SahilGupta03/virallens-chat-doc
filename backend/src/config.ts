@@ -20,7 +20,10 @@ const envSchema = z.object({
   MAX_PAGES: z.coerce.number().default(500),
   // Chunks less similar than this to the question are ignored.
   // If nothing passes, the answer is "not found" and the LLM is never called.
-  MIN_SIMILARITY: z.coerce.number().min(0).max(1).default(0.6),
+  // A coarse filter only: drops clearly unrelated chunks. The real "not found" check is
+  // the LLM (NOT_FOUND rule) plus the citation check in routes/chat.ts.
+  // bge-small scores are compressed: on a real resume, relevant questions scored 0.46-0.58.
+  MIN_SIMILARITY: z.coerce.number().min(0).max(1).default(0.4),
 });
 
 // Crash early with a clear message if something is missing

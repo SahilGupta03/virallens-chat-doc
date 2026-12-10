@@ -48,7 +48,7 @@ cd frontend && npm install && npm run dev    # web on :3000
 Upload PDF ─► parse pages ─► chunk ─► embed (local model) ─► Postgres + pgvector
                                                                     │
 Question ─► embed ─► vector search (this user, latest versions) ────┘
-         ─► similarity ≥ 0.6? ── no ──► "I couldn't find this in your documents."
+         ─► similarity ≥ 0.4? ── no ──► "I couldn't find this in your documents."
                  │ yes
                  ▼
          Gemini, with the chunks as numbered sources [S1] [S2] …
@@ -71,7 +71,7 @@ Question ─► embed ─► vector search (this user, latest versions) ──�
 
 **6. Answering** (`routes/chat.ts`)
 - The question is embedded and the 8 closest chunks are found with an HNSW cosine index, filtered by `user_id`.
-- If no chunk reaches a similarity of **0.6**, the app answers "I couldn't find this in your documents." **without calling the LLM at all**.
+- If no chunk reaches a similarity of **0.4**, the app answers "I couldn't find this in your documents." **without calling the LLM at all**. This is only a coarse filter for clearly unrelated chunks (see "Decisions" for why it is low).
 - Otherwise Gemini gets the chunks as `<source id="S1">` blocks and strict rules: answer only from the sources, cite them as `[S1]`, and reply `NOT_FOUND` if the sources do not contain the answer.
 - The server then checks the answer: citation labels that don't exist are removed, and an answer with no valid citation is treated as "not found".
 
@@ -102,12 +102,12 @@ After a document is ready, Gemini writes a short summary of its first ~12,000 ch
 | **Raw SQL with `pg`, no ORM** | Every query is visible, so the `user_id` filter is easy to review. | More SQL to write by hand. |
 | **Local embeddings (bge-small)** | Free, private and needs no extra key. | English-focused and smaller than paid embedding models. The API image is bigger. |
 | **Gemini free tier for answers** | Free to run and to review. All LLM code is in one file (`llm.ts`), so switching providers is small. | On the free tier Google may use requests to improve its models, and there are rate limits. A paid tier is needed in production (see Risks). |
-| **Threshold check before the LLM** | A wrong answer is worse than none. If retrieval finds nothing relevant, the model never gets a chance to guess. | Some real answers with unusual wording may be reported as "not found". |
+| **Three checks for "not found", not one** | A wrong answer is worse than none. (1) A low similarity threshold drops clearly unrelated chunks before the LLM. (2) The prompt makes the model reply `NOT_FOUND` when the sources don't answer the question. (3) The server rejects any answer without a valid citation. | The threshold alone can't decide: with this small embedding model, on a real resume, relevant questions scored 0.46-0.58 and off-topic ones 0.42-0.49. So most "not found" decisions are made by the LLM, which costs an API call. |
 | **Versions matched by file name** | Simple to understand: upload the same name again and it replaces the old one. The UI asks for confirmation first. | Renaming a file creates a new document instead of a new version. |
 | **Background queue inside the API process** | No Redis or extra worker service to run. | One document at a time. On restart, unfinished uploads are marked failed and must be uploaded again. |
 | **Next.js proxies `/api` to Express** | The browser talks to one origin, so the auth cookie is first-party and no CORS setup is needed. | Every API call goes through one extra hop. |
 
-**The decision I'd defend hardest:** checking the similarity threshold *before* calling the LLM, and checking the citations *after*. The model is never trusted to decide on its own whether it knows the answer. Retrieval decides, and the citation check makes sure every answer points to real text in the user's own documents.
+**The decision I'd defend hardest:** an answer is only shown if it cites real text from the user's own documents. The server checks every `[S1]` label against the chunks it actually sent; an answer with no valid citation becomes "not found". So even a model that is fooled or guessing cannot show the user an unsupported answer.
 
 ---
 
@@ -126,7 +126,7 @@ After a document is ready, Gemini writes a short summary of its first ~12,000 ch
 ## Biggest risks
 
 1. **Privacy of the LLM provider.** On Gemini's free tier, document chunks sent for answers and summaries may be used by Google. For real users this must move to a paid tier (or a self-hosted model) with no training on data.
-2. **The similarity threshold (0.6) is tuned on a small test set.** Too high: real answers become "not found". Too low: weak chunks reach the model. It needs tuning on real documents and questions. It is configurable as `MIN_SIMILARITY`.
+2. **"Not found" depends mostly on the LLM.** The similarity threshold (0.4) was first set to 0.6 from a synthetic test PDF, and that made every question on a real resume return "not found". At 0.4 it only removes clearly unrelated chunks, so a model that ignores the `NOT_FOUND` rule could answer from weakly related text (the citation check still forces it to point at real text). It needs tuning on real documents and questions. It is configurable as `MIN_SIMILARITY`.
 3. **Complex tables.** Line-based parsing handles simple tables well, but merged cells, multi-line cells and tables split across pages may still come out messy, which hurts retrieval.
 4. **Prompt injection can be reduced, not solved.** The defences above lower the risk, and citations limit the damage, but a clever document could still bend the wording of an answer.
 5. **Free-tier limits and availability.** Gemini can be busy or rate-limited. The app falls back to a second model and shows a clear "try again" message, but answers can fail at busy times.
