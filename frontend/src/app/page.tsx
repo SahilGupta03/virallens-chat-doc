@@ -22,7 +22,9 @@ export default function HomePage() {
 
   async function logout() {
     await api.logout();
-    router.replace("/login");
+    // Full page load, so this user's documents and chats are not kept in memory
+    // (cacheComponents would otherwise keep this page mounted in the background)
+    window.location.replace("/login");
   }
 
   if (!user) {

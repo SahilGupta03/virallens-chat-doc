@@ -1,11 +1,9 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
 
 export default function LoginPage() {
-  const router = useRouter();
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -19,7 +17,10 @@ export default function LoginPage() {
     try {
       if (mode === "login") await api.login(email, password);
       else await api.signup(email, password);
-      router.replace("/");
+      // Full page load (not a client-side navigation): no state from a previous
+      // session is kept in memory. With cacheComponents, Next.js keeps visited
+      // pages mounted in the background, so a soft navigation would keep it.
+      window.location.replace("/");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Something went wrong");
     } finally {
@@ -41,7 +42,10 @@ export default function LoginPage() {
               key={m}
               type="button"
               onClick={() => {
+                // Switching between "Log in" and "Sign up" starts with an empty form
                 setMode(m);
+                setEmail("");
+                setPassword("");
                 setError(null);
               }}
               className={`rounded-md py-1.5 font-medium ${
