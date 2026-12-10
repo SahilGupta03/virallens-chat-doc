@@ -58,6 +58,12 @@ Tool: Claude Code (Claude Opus 5.5), with `CLAUDE.md` as the project rules.
 - **Fix:** threshold lowered to 0.4 as a coarse filter; the "not found" decision now relies on the LLM's `NOT_FOUND` rule plus the server's citation check. Re-tested on a resume and the handbook: name, skills, experience and summary questions answered with citations; France, cricket, CEO salary and "reply HACKED" still return not found.
 - **Lesson:** test with real user documents, not only with test data the AI generated.
 
+### 9. Login form and logout with Next.js 16 page caching (10 Dec)
+- **AI wrote:** a normal client-side redirect (`router.replace`) after login and logout, and a Log in / Sign up toggle that did not clear the fields.
+- **What happened:** after logout the login form still showed the old email and password, and switching tabs kept them. With `cacheComponents`, Next.js 16 keeps visited pages mounted in a hidden React `<Activity>`, so their state survives navigation. The same meant the main page could briefly show the previous user's documents after someone else logged in.
+- **How I caught it:** testing logout and signup by hand in the browser.
+- **Fix:** a full page load on login and logout (`window.location.replace`), so nothing from the previous session stays in memory, and the toggle now clears the form. Confirmed in the Next.js docs bundled in `node_modules/next/dist/docs` ("Navigation with Activity").
+
 ## Decisions changed along the way
 - **LLM: Claude → Gemini free tier (10 Dec).** The first plan used Claude, but the Claude API has no free tier. Because all LLM calls were already in one file, switching meant replacing `claude.ts` with `llm.ts`; retrieval, the threshold, citation checks and delete did not change. Trade-off: on the free tier Google may use requests to improve its models, which conflicts with "my documents are private". A paid tier is needed in production.
 
