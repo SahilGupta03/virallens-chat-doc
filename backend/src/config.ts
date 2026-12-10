@@ -8,8 +8,8 @@ dotenv.config({ path: path.resolve(__dirname, "../../.env"), quiet: true });
 const envSchema = z.object({
   DATABASE_URL: z.string().min(1),
   JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
-  ANTHROPIC_API_KEY: z.string().optional(),
-  ANTHROPIC_MODEL: z.string().default("claude-opus-5-5"),
+  GEMINI_API_KEY: z.string().optional(),
+  GEMINI_MODEL: z.string().default("gemini-3.8-flash"),
   PORT: z.coerce.number().default(4000),
   FRONTEND_URL: z.string().default("http://localhost:3000"),
   // Where uploaded PDFs are stored (git-ignored)

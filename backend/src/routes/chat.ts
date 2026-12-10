@@ -4,7 +4,7 @@ import { pool } from "../db";
 import { config } from "../config";
 import { requireAuth } from "../auth";
 import { embedQuery, toPgVector } from "../embeddings";
-import { askClaude, escapeForPrompt } from "../claude";
+import { askLlm, escapeForPrompt } from "../llm";
 
 export const chatRouter = Router();
 chatRouter.use(requireAuth);
@@ -60,7 +60,7 @@ chatRouter.post("/", async (req, res) => {
     return;
   }
 
-  const raw = await askClaude(SYSTEM_PROMPT, buildPrompt(question, sources));
+  const raw = await askLlm(SYSTEM_PROMPT, buildPrompt(question, sources));
 
   // Keep only citations that point at sources we actually sent
   const byLabel = new Map(sources.map((s) => [s.label, s]));

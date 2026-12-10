@@ -38,6 +38,9 @@ Tool: Claude Code (Claude Opus 5.5), with `CLAUDE.md` as the project rules.
 - **How I caught it:** read the database state the test printed (`is_latest`, chunk counts) instead of only the HTTP status codes.
 - **Fix:** re-ran with both files named `handbook.pdf`: v1 lost its chunks and file, only v2's text was searchable.
 
+## Decisions changed along the way
+- **LLM: Claude → Gemini free tier (10 Dec).** The first plan used Claude, but the Claude API has no free tier. Because all LLM calls were already in one file, switching meant replacing `claude.ts` with `llm.ts`; retrieval, the threshold, citation checks and delete did not change. Trade-off: on the free tier Google may use requests to improve its models, which conflicts with "my documents are private". A paid tier is needed in production.
+
 ## Other lessons (not AI mistakes)
 - A real secret was accidentally pasted into `.env.example` (which is committed). Caught by checking before the first commit and reverted. Only `.env` (git-ignored) holds real secrets.
 - Docker failed to start: virtualization was off in BIOS and the WSL 2 kernel was missing. Fixed by enabling VT-x in BIOS and running `wsl --update`.

@@ -1,0 +1,65 @@
+import { ApiError, GoogleGenAI } from "@google/genai";
+import { config } from "./config";
+
+// All LLM calls go through this one file. Switching provider (e.g. to a paid
+// tier or another vendor) means changing only this file.
+// Current choice: Google Gemini (free tier). See README for the privacy trade-off.
+
+let client: GoogleGenAI | null = null;
+
+export function isLlmConfigured(): boolean {
+  return Boolean(config.GEMINI_API_KEY);
+}
+
+function getClient(): GoogleGenAI {
+  if (!config.GEMINI_API_KEY) throw new ChatNotConfiguredError();
+  client ??= new GoogleGenAI({ apiKey: config.GEMINI_API_KEY });
+  return client;
+}
+
+// Errors with expose = true are shown to the user as-is (see index.ts)
+export class ChatNotConfiguredError extends Error {
+  status = 503;
+  expose = true;
+  constructor() {
+    super("Chat is not configured: set GEMINI_API_KEY in .env");
+  }
+}
+
+function userFacingError(message: string, status: number): Error {
+  return Object.assign(new Error(message), { status, expose: true });
+}
+
+// Sends one request and returns the text of the reply.
+export async function askLlm(system: string, userContent: string): Promise<string> {
+  let response;
+  try {
+    response = await getClient().models.generateContent({
+      model: config.GEMINI_MODEL,
+      contents: userContent,
+      config: {
+        systemInstruction: system,
+        temperature: 0, // same question + same sources -> same answer
+      },
+    });
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 429) {
+      throw userFacingError("The AI service is busy (free-tier limit). Try again in a minute.", 429);
+    }
+    if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+      throw userFacingError("The AI service rejected the API key. Check GEMINI_API_KEY.", 503);
+    }
+    throw err;
+  }
+
+  if (response.promptFeedback?.blockReason) {
+    throw userFacingError("The AI service declined to answer this question.", 422);
+  }
+  return (response.text ?? "").trim();
+}
+
+// Document text is untrusted. Escaping < and > means text inside a document
+// can never close our <source> tags and pretend to be instructions from us.
+export function escapeForPrompt(text: string): string {
+  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
