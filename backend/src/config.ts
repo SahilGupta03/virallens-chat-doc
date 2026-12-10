@@ -9,7 +9,9 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1),
   JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
   GEMINI_API_KEY: z.string().optional(),
-  GEMINI_MODEL: z.string().default("gemini-3.8-flash"),
+  GEMINI_MODEL: z.string().default("gemini-3.5-flash"),
+  // Used when the main model is overloaded (free tier often returns 503 "high demand")
+  GEMINI_FALLBACK_MODEL: z.string().default("gemini-3.5-flash-lite"),
   PORT: z.coerce.number().default(4000),
   FRONTEND_URL: z.string().default("http://localhost:3000"),
   // Where uploaded PDFs are stored (git-ignored)
