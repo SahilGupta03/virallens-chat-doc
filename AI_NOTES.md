@@ -23,3 +23,9 @@ Tool: Claude Code (Claude Opus 5.5). I wrote the code myself; the AI explained e
 
 ## Main prompts used
 <!-- Fill in as we go -->
+
+### 3. docker-compose volume instruction (10 Dec)
+- **AI said:** "add a line under `volumes:`", but the file has two `volumes:` keys (service-level and top-level).
+- **What happened:** the line went under the top-level one; `docker compose config` failed with "services.volumes must be a mapping". The broken file was committed.
+- **How I caught it:** `docker compose config --quiet` printed the error.
+- **Fix:** a follow-up commit; new rule: never commit if the config check fails.
