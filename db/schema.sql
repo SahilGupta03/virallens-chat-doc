@@ -79,3 +79,11 @@ CREATE TABLE IF NOT EXISTS citations (
 
 CREATE INDEX IF NOT EXISTS citations_document_idx
   ON citations (document_id);
+
+-- 6. Later additions (written so this file can be re-run safely)
+
+-- Why processing failed (e.g. a scanned PDF with no text), shown to the user
+ALTER TABLE documents ADD COLUMN IF NOT EXISTS error_message TEXT;
+
+-- Deleting a document cascades to its chunks: this keeps that delete fast
+CREATE INDEX IF NOT EXISTS chunks_document_idx ON chunks (document_id);
