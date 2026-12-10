@@ -5,6 +5,7 @@ Tool: Claude Code (Claude Opus 5.5), with `CLAUDE.md` as the project rules.
 
 - **Setup, database schema and auth:** I wrote the code myself; the AI explained each step and checked my work after every step.
 - **Upload pipeline, chat, delete and Swagger docs:** the AI wrote the backend code and an end-to-end test; I reviewed it.
+- **Frontend (Next.js):** the AI wrote it after reading the docs bundled with the installed Next.js 16.5 (`node_modules/next/dist/docs`, as the generated `AGENTS.md` asks), then tested it in a browser; I reviewed it.
 
 ## Where the AI was wrong
 
@@ -43,6 +44,12 @@ Tool: Claude Code (Claude Opus 5.5), with `CLAUDE.md` as the project rules.
 - **What happened:** on the free tier it kept returning `503 UNAVAILABLE: high demand`; 3 of 4 test questions failed with "Something went wrong", and the SDK's 5 automatic retries made each failure slow.
 - **How I caught it:** the chat test, then calling each model directly 3 times: `3.8-flash` failed 2 of 3, `3.5-flash` and `3.5-flash-lite` answered every time in 1-4 s.
 - **Fix:** default `gemini-3.5-flash`, fall back to `gemini-3.5-flash-lite` when busy, fewer SDK retries, and a clear "AI service is busy, try again in a minute" message instead of a generic error.
+
+### 7. React code that broke the new React rules (10 Dec)
+- **AI wrote:** a `useEffect` that called a function which sets state, and a `Date.now()` check during render (to keep polling until a document's summary appears).
+- **What happened:** the React 19 lint rules (`react-hooks/set-state-in-effect`, `react-hooks/purity`) flagged both; TypeScript alone did not.
+- **How I caught it:** running `eslint` before every commit.
+- **Fix:** load data inside the effect with `.then(...)`, and stop the summary polling with a timer inside the effect instead of reading the clock during render.
 
 ## Decisions changed along the way
 - **LLM: Claude → Gemini free tier (10 Dec).** The first plan used Claude, but the Claude API has no free tier. Because all LLM calls were already in one file, switching meant replacing `claude.ts` with `llm.ts`; retrieval, the threshold, citation checks and delete did not change. Trade-off: on the free tier Google may use requests to improve its models, which conflicts with "my documents are private". A paid tier is needed in production.
