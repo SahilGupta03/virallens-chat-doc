@@ -1,7 +1,10 @@
 # AI notes
 
 How I used AI while building this, and where it was wrong.
-Tool: Claude Code (Claude Opus 5.5). I wrote the code myself; the AI explained each step and checked my work.
+Tool: Claude Code (Claude Opus 5.5), with `CLAUDE.md` as the project rules.
+
+- **Setup, database schema and auth:** I wrote the code myself; the AI explained each step and checked my work after every step.
+- **Upload pipeline, chat, delete and Swagger docs:** the AI wrote the backend code and an end-to-end test; I reviewed it.
 
 ## Where the AI was wrong
 
@@ -17,15 +20,29 @@ Tool: Claude Code (Claude Opus 5.5). I wrote the code myself; the AI explained e
 - **How I caught it:** compared the AI's expectation with the actual command output.
 - **Impact:** none, but it showed I must verify AI claims against real output.
 
-## Other lessons (not AI mistakes)
-- A real secret was accidentally pasted into `.env.example` (which is committed). Caught by checking before the first commit and reverted. Only `.env` (git-ignored) holds real secrets.
-- Docker failed to start: virtualization was off in BIOS and the WSL 2 kernel was missing. Fixed by enabling VT-x in BIOS and running `wsl --update`.
-
-## Main prompts used
-<!-- Fill in as we go -->
-
 ### 3. docker-compose volume instruction (10 Dec)
 - **AI said:** "add a line under `volumes:`", but the file has two `volumes:` keys (service-level and top-level).
 - **What happened:** the line went under the top-level one; `docker compose config` failed with "services.volumes must be a mapping". The broken file was committed.
 - **How I caught it:** `docker compose config --quiet` printed the error.
 - **Fix:** a follow-up commit; new rule: never commit if the config check fails.
+
+### 4. PDF library API from memory (10 Dec)
+- **AI wrote:** pdfjs-dist code for an older version: an `isEvalSupported` option, `doc.destroy()`, and a Windows path (`D:\...\`) for `standardFontDataUrl`.
+- **What happened:** pdfjs-dist 6 removed `isEvalSupported` (type error), `destroy()` moved to the loading task (runtime crash), and the font URL must use forward slashes (runtime error).
+- **How I caught it:** `npm run typecheck` and running the parser on a real test PDF before using it anywhere.
+- **Fix:** checked the installed type definitions (`node_modules/pdfjs-dist/types`) instead of trusting memory.
+
+### 5. A test that "proved" versioning was broken (10 Dec)
+- **AI wrote:** an end-to-end test that uploaded `handbook_v1.pdf` and then `handbook_v2.pdf` as "a new version".
+- **What happened:** versions are matched by file name, so these were two different documents; the test showed both as version 1 and old text still searchable.
+- **How I caught it:** read the database state the test printed (`is_latest`, chunk counts) instead of only the HTTP status codes.
+- **Fix:** re-ran with both files named `handbook.pdf`: v1 lost its chunks and file, only v2's text was searchable.
+
+## Other lessons (not AI mistakes)
+- A real secret was accidentally pasted into `.env.example` (which is committed). Caught by checking before the first commit and reverted. Only `.env` (git-ignored) holds real secrets.
+- Docker failed to start: virtualization was off in BIOS and the WSL 2 kernel was missing. Fixed by enabling VT-x in BIOS and running `wsl --update`.
+
+## Main prompts used
+- Project rules for the coding AI: [`CLAUDE.md`](CLAUDE.md).
+- Answer prompt (in the app): `SYSTEM_PROMPT` in [`backend/src/routes/chat.ts`](backend/src/routes/chat.ts). It allows answers only from the `<source>` blocks, treats them as untrusted data, requires `[S1]`-style citations, and asks for `NOT_FOUND` when the sources are not enough.
+- Summary prompt (in the app): `SUMMARY_SYSTEM` in [`backend/src/ingest.ts`](backend/src/ingest.ts).
