@@ -64,6 +64,12 @@ Tool: Claude Code (Claude Opus 5.5), with `CLAUDE.md` as the project rules.
 - **How I caught it:** testing logout and signup by hand in the browser.
 - **Fix:** a full page load on login and logout (`window.location.replace`), so nothing from the previous session stays in memory, and the toggle now clears the form. Confirmed in the Next.js docs bundled in `node_modules/next/dist/docs` ("Navigation with Activity").
 
+### 10. Random "Request failed (500)" on upload: keep-alive race behind the proxy (11 Dec)
+- **AI wrote:** the Next.js `/api` proxy to Express, with Express on Node's default keep-alive settings.
+- **What happened:** uploading a 12-page PDF sometimes showed "Request failed (500)" even though the upload worked. The web container logged `Failed to proxy http://api:4000/documents Error: read ECONNRESET`. PDF processing blocks the API's event loop for up to ~3.6 s; Node closes idle keep-alive connections after 5 s, and when the proxy sent a request on a connection at that moment, Node closed it with the request unread.
+- **How I caught it:** I uploaded a PDF by hand and saw the error; the AI found the ECONNRESET in the web logs, measured the event-loop stalls, and reproduced it (1 of 6 uploads failed under random polling).
+- **Fix:** `server.keepAliveTimeout = 65s` (and `headersTimeout = 66s`) in `index.ts`, so the proxy always closes idle connections first. Re-tested: 12 uploads and 62 polls, 0 failures, no new ECONNRESET.
+
 ## Decisions changed along the way
 - **LLM: Claude → Gemini free tier (10 Dec).** The first plan used Claude, but the Claude API has no free tier. Because all LLM calls were already in one file, switching meant replacing `claude.ts` with `llm.ts`; retrieval, the threshold, citation checks and delete did not change. Trade-off: on the free tier Google may use requests to improve its models, which conflicts with "my documents are private". A paid tier is needed in production.
 

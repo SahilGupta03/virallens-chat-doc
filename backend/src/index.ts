@@ -60,9 +60,17 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
 async function start() {
   await failInterruptedUploads();
   warmUpEmbeddings();
-  app.listen(config.PORT, () => {
+  const server = app.listen(config.PORT, () => {
     console.log(`API running on http://localhost:${config.PORT} (docs: /docs)`);
   });
+  // The Next.js /api proxy reuses connections to this server (keep-alive).
+  // Node closes an idle connection after 5 s by default; if the proxy sends a
+  // request on it at that moment (likely while PDF processing keeps the event
+  // loop busy for a few seconds), the request fails with ECONNRESET -> a 500
+  // in the browser. Keeping idle connections open longer than the proxy does
+  // means the proxy always closes them first.
+  server.keepAliveTimeout = 65_000;
+  server.headersTimeout = 66_000; // must be larger than keepAliveTimeout
 }
 
 start().catch((err) => {
