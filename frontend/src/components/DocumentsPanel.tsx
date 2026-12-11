@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, type DocumentItem } from "@/lib/api";
+import { Spinner } from "@/components/Spinner";
 
 // Left side of the app: upload PDFs and see / delete your documents.
 export function DocumentsPanel({ onDeleted }: { onDeleted: () => void }) {
@@ -10,6 +11,7 @@ export function DocumentsPanel({ onDeleted }: { onDeleted: () => void }) {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [openSummary, setOpenSummary] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false); // a file is being dragged over the upload box
   const fileInput = useRef<HTMLInputElement>(null);
 
   const refresh = useCallback(async () => {
@@ -92,13 +94,32 @@ export function DocumentsPanel({ onDeleted }: { onDeleted: () => void }) {
     <section className="flex h-full flex-col">
       <div className="border-b border-slate-200 p-4">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Your documents</h2>
+        {/* Click to choose a file, or drag PDFs onto the box */}
         <button
           type="button"
           onClick={() => fileInput.current?.click()}
+          onDragOver={(e) => {
+            e.preventDefault(); // needed, or the browser opens the dropped file itself
+            setDragging(true);
+          }}
+          onDragLeave={(e) => {
+            // Moving over the text inside the box also fires dragleave: ignore that
+            if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false);
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            if (!uploading) upload(e.dataTransfer.files);
+          }}
           disabled={uploading}
-          className="mt-3 w-full rounded-lg border-2 border-dashed border-slate-300 px-3 py-4 text-sm text-slate-600 hover:border-indigo-400 hover:text-indigo-600 disabled:opacity-60"
+          className={`mt-3 flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed px-3 py-4 text-sm transition-all duration-200 active:scale-[0.98] disabled:opacity-60 ${
+            dragging
+              ? "scale-[1.02] border-indigo-500 bg-indigo-50 text-indigo-700"
+              : "border-slate-300 text-slate-600 hover:border-indigo-400 hover:bg-white hover:text-indigo-600"
+          }`}
         >
-          {uploading ? "Uploading…" : "+ Upload PDF"}
+          {uploading && <Spinner />}
+          {uploading ? "Uploading…" : dragging ? "Drop to upload" : "+ Upload PDF"}
         </button>
         <input
           ref={fileInput}
@@ -108,24 +129,39 @@ export function DocumentsPanel({ onDeleted }: { onDeleted: () => void }) {
           hidden
           onChange={(e) => upload(e.target.files)}
         />
-        <p className="mt-2 text-xs text-slate-400">PDF only, up to 20 MB. Same file name = new version.</p>
-        {error && <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>}
+        <p className="mt-2 text-xs text-slate-400">
+          PDF only, up to 20 MB. Drag &amp; drop works too. Same file name = new version.
+        </p>
+        {error && <p className="mt-2 animate-fade-in rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>}
       </div>
 
       <ul className="flex-1 space-y-2 overflow-y-auto p-4">
-        {loading && <li className="text-sm text-slate-400">Loading…</li>}
+        {/* Grey placeholder cards while the list loads */}
+        {loading &&
+          [1, 2].map((i) => (
+            <li key={i} className="animate-pulse rounded-lg border border-slate-200 bg-white p-3">
+              <div className="h-3.5 w-2/3 rounded bg-slate-200" />
+              <div className="mt-2 h-3 w-1/3 rounded bg-slate-100" />
+            </li>
+          ))}
         {!loading && docs.length === 0 && (
-          <li className="text-sm text-slate-400">No documents yet. Upload a PDF to start asking questions.</li>
+          <li className="animate-fade-in text-sm text-slate-400">
+            No documents yet. Upload a PDF to start asking questions.
+          </li>
         )}
         {docs.map((doc) => (
-          <li key={doc.id} className="rounded-lg border border-slate-200 bg-white p-3">
+          <li
+            key={doc.id}
+            className="relative animate-fade-in-up overflow-hidden rounded-lg border border-slate-200 bg-white p-3 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+          >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium" title={doc.name}>
                   {doc.name}
                 </p>
                 <p className="mt-0.5 flex items-center gap-2 text-xs text-slate-500">
-                  <StatusBadge status={doc.status} />
+                  {/* key = status: a new badge (with its pop animation) each time the status changes */}
+                  <StatusBadge key={doc.status} status={doc.status} />
                   <span>v{doc.version}</span>
                   {doc.pageCount !== null && <span>{doc.pageCount} pages</span>}
                 </p>
@@ -133,7 +169,7 @@ export function DocumentsPanel({ onDeleted }: { onDeleted: () => void }) {
               <button
                 type="button"
                 onClick={() => remove(doc)}
-                className="shrink-0 rounded px-2 py-1 text-xs text-slate-400 hover:bg-red-50 hover:text-red-600"
+                className="shrink-0 rounded px-2 py-1 text-xs text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
                 aria-label={`Delete ${doc.name}`}
               >
                 Delete
@@ -144,10 +180,17 @@ export function DocumentsPanel({ onDeleted }: { onDeleted: () => void }) {
               <button
                 type="button"
                 onClick={() => setOpenSummary(openSummary === doc.id ? null : doc.id)}
-                className="mt-2 text-left text-xs text-slate-600"
+                className="mt-2 animate-fade-in text-left text-xs text-slate-600 transition-colors hover:text-slate-900"
+                title={openSummary === doc.id ? "Show less" : "Show the full summary"}
               >
                 <span className={openSummary === doc.id ? "" : "line-clamp-2"}>{doc.summary}</span>
               </button>
+            )}
+            {/* Thin moving bar at the bottom of the card while the PDF is processed */}
+            {doc.status === "processing" && (
+              <div className="absolute inset-x-0 bottom-0 h-0.5 overflow-hidden bg-amber-100">
+                <div className="h-full w-1/3 animate-progress bg-amber-500" />
+              </div>
             )}
           </li>
         ))}
@@ -163,7 +206,10 @@ function StatusBadge({ status }: { status: DocumentItem["status"] }) {
     failed: "bg-red-100 text-red-800",
   };
   return (
-    <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${styles[status]}`}>
+    <span
+      className={`inline-flex animate-pop items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${styles[status]}`}
+    >
+      {status === "processing" && <span className="size-1.5 animate-pulse rounded-full bg-amber-500" />}
       {status === "processing" ? "processing…" : status}
     </span>
   );

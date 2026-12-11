@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { api, ApiError } from "@/lib/api";
+import { Spinner } from "@/components/Spinner";
 
 export default function LoginPage() {
   const [mode, setMode] = useState<"login" | "signup">("login");
@@ -30,13 +31,20 @@ export default function LoginPage() {
 
   return (
     <main className="flex min-h-full items-center justify-center p-6">
-      <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+      <div className="w-full max-w-sm animate-fade-in-up rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
         <h1 className="text-xl font-semibold">Chat With Your Documents</h1>
         <p className="mt-1 text-sm text-slate-500">
           Upload PDFs, ask questions, and see exactly where each answer came from.
         </p>
 
-        <div className="mt-6 grid grid-cols-2 rounded-lg bg-slate-100 p-1 text-sm">
+        <div className="relative mt-6 grid grid-cols-2 rounded-lg bg-slate-100 p-1 text-sm">
+          {/* White pill that slides under the selected tab */}
+          <span
+            aria-hidden="true"
+            className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-md bg-white shadow-sm transition-transform duration-300 ease-out ${
+              mode === "signup" ? "translate-x-full" : ""
+            }`}
+          />
           {(["login", "signup"] as const).map((m) => (
             <button
               key={m}
@@ -48,8 +56,8 @@ export default function LoginPage() {
                 setPassword("");
                 setError(null);
               }}
-              className={`rounded-md py-1.5 font-medium ${
-                mode === m ? "bg-white shadow-sm" : "text-slate-500 hover:text-slate-700"
+              className={`relative rounded-md py-1.5 font-medium transition-colors ${
+                mode === m ? "text-slate-900" : "text-slate-500 hover:text-slate-700"
               }`}
             >
               {m === "login" ? "Log in" : "Sign up"}
@@ -66,7 +74,7 @@ export default function LoginPage() {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
             />
           </label>
           <label className="block text-sm">
@@ -79,18 +87,21 @@ export default function LoginPage() {
               autoComplete={mode === "login" ? "current-password" : "new-password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
             />
-            {mode === "signup" && <span className="mt-1 block text-xs text-slate-500">At least 8 characters.</span>}
+            {mode === "signup" && (
+              <span className="mt-1 block animate-fade-in text-xs text-slate-500">At least 8 characters.</span>
+            )}
           </label>
 
-          {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+          {error && <p className="animate-fade-in rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
           <button
             type="submit"
             disabled={busy}
-            className="w-full rounded-lg bg-indigo-600 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-700 active:scale-[0.98] disabled:opacity-60"
           >
+            {busy && <Spinner />}
             {busy ? "Please wait…" : mode === "login" ? "Log in" : "Create account"}
           </button>
         </form>
