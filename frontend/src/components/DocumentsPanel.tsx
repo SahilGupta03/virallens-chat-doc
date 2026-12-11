@@ -10,6 +10,7 @@ export function DocumentsPanel({ onDeleted }: { onDeleted: () => void }) {
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null); // short success message, e.g. after a delete
   const [openSummary, setOpenSummary] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false); // a file is being dragged over the upload box
   const fileInput = useRef<HTMLInputElement>(null);
@@ -52,6 +53,7 @@ export function DocumentsPanel({ onDeleted }: { onDeleted: () => void }) {
   async function upload(files: FileList | null) {
     if (!files?.length) return;
     setError(null);
+    setNotice(null);
     setUploading(true);
     try {
       for (const file of Array.from(files)) {
@@ -81,10 +83,18 @@ export function DocumentsPanel({ onDeleted }: { onDeleted: () => void }) {
         : `Remove this ${doc.status} upload of "${doc.name}"?`;
     if (!confirm(what)) return;
     setError(null);
+    setNotice(null);
     try {
       await api.deleteDocument(doc.id);
       await refresh();
       onDeleted(); // chat answers that cited it are gone too
+      // Say what happened: otherwise answers disappearing from the chat looks like a bug.
+      // "Not found" answers stay, because they were not built from any document.
+      setNotice(
+        doc.status === "ready"
+          ? `Deleted "${doc.name}". Chat answers that used it were removed too.`
+          : `Removed the ${doc.status} upload of "${doc.name}".`,
+      );
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Delete failed");
     }
@@ -133,6 +143,19 @@ export function DocumentsPanel({ onDeleted }: { onDeleted: () => void }) {
           PDF only, up to 20 MB. Drag &amp; drop works too. Same file name = new version.
         </p>
         {error && <p className="mt-2 animate-fade-in rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>}
+        {notice && (
+          <p className="mt-2 flex animate-fade-in items-start justify-between gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+            <span>{notice}</span>
+            <button
+              type="button"
+              onClick={() => setNotice(null)}
+              className="text-emerald-600 hover:text-emerald-900"
+              aria-label="Dismiss"
+            >
+              ×
+            </button>
+          </p>
+        )}
       </div>
 
       <ul className="flex-1 space-y-2 overflow-y-auto p-4">

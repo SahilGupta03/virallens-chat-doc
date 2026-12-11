@@ -12,6 +12,8 @@
   --animate-pop: pop 0.3s ease-out backwards;
   --animate-typing-dot: typing-dot 1.2s ease-in-out infinite;
   --animate-progress: progress 1.4s ease-in-out infinite;
+  --animate-blob: blob 14s ease-in-out infinite alternate;
+  --animate-gradient: gradient 12s ease infinite;
 
   @keyframes fade-in {
     from { opacity: 0; }
@@ -37,6 +39,17 @@
   @keyframes progress {
     from { transform: translateX(-100%); }
     to { transform: translateX(300%); }
+  }
+  /* Login page: soft coloured circles drifting in the background */
+  @keyframes blob {
+    0% { transform: translate(0, 0) scale(1); }
+    50% { transform: translate(40px, -50px) scale(1.15); }
+    100% { transform: translate(-30px, 30px) scale(0.9); }
+  }
+  /* Login page: the left panel's colours slowly move (needs a background larger than the box) */
+  @keyframes gradient {
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
   }
 }
 
