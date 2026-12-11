@@ -70,6 +70,12 @@ Tool: Claude Code (Claude Opus 5.5), with `CLAUDE.md` as the project rules.
 - **How I caught it:** I uploaded a PDF by hand and saw the error; the AI found the ECONNRESET in the web logs, measured the event-loop stalls, and reproduced it (1 of 6 uploads failed under random polling).
 - **Fix:** `server.keepAliveTimeout = 65s` (and `headersTimeout = 66s`) in `index.ts`, so the proxy always closes idle connections first. Re-tested: 12 uploads and 62 polls, 0 failures, no new ECONNRESET.
 
+### 11. Chat sometimes failed with "Request failed (500)": timeouts that did not fit together (11 Dec)
+- **AI wrote:** a Gemini client with a 30 s timeout and 2 attempts per model, a fallback model, and the Next.js `/api` proxy with its default settings.
+- **What happened:** while I was going through my test cases, one question returned "Request failed (500)". The web logs showed `Failed to proxy http://api:4000/chat Error: socket hang up`, and the API logged `gemini-3.5-flash unavailable (504)` a few seconds later. The Next.js proxy gives up after 30 s by default, but the API could wait up to 2 x 30 s on the main model alone. Also, our own timeout throws an `AbortError`, which the code did not treat as "try the fallback model", so a slow model became a 500 instead of a fallback.
+- **How I caught it:** manual testing with my own test-case sheet; the AI matched the web and API log times and checked the Next.js source for the 30 s default.
+- **Fix:** 20 s timeout and no SDK retry per model (worst case 40 s), a timeout now counts as temporary so the fallback model is used, and `experimental.proxyTimeout = 60s` in `next.config.ts`. Re-tested: with the main model forced to hang, the fallback answered in 21 s; the proxy returned a 40 s response with 200.
+
 ## Decisions changed along the way
 - **LLM: Claude → Gemini free tier (10 Dec).** The first plan used Claude, but the Claude API has no free tier. Because all LLM calls were already in one file, switching meant replacing `claude.ts` with `llm.ts`; retrieval, the threshold, citation checks and delete did not change. Trade-off: on the free tier Google may use requests to improve its models, which conflicts with "my documents are private". A paid tier is needed in production.
 

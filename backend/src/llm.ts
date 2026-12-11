@@ -16,8 +16,10 @@ function getClient(): GoogleGenAI {
   client ??= new GoogleGenAI({
     apiKey: config.GEMINI_API_KEY,
     // The SDK retries 5 times by default, which can keep a user waiting for minutes.
-    // We retry less and switch to the fallback model instead.
-    httpOptions: { timeout: 30_000, retryOptions: { attempts: 2 } },
+    // We don't retry: if a model is slow or busy we switch to the fallback model.
+    // Worst case is 2 models x 20 s = 40 s, which stays under the web proxy's
+    // timeout (proxyTimeout in frontend/next.config.ts).
+    httpOptions: { timeout: 20_000, retryOptions: { attempts: 1 } },
   });
   return client;
 }
@@ -35,9 +37,15 @@ function userFacingError(message: string, status: number): Error {
   return Object.assign(new Error(message), { status, expose: true });
 }
 
-// "Try again later" errors from the provider: overloaded, rate-limited, timed out
+// "Try again later" errors from the provider: overloaded, rate-limited, timed out.
+// Our own timeout (httpOptions.timeout) shows up as an AbortError, not an ApiError.
 function isTemporary(err: unknown): boolean {
+  if (err instanceof Error && err.name === "AbortError") return true;
   return err instanceof ApiError && [429, 500, 503, 504].includes(err.status);
+}
+
+function describe(err: unknown): string {
+  return err instanceof ApiError ? String(err.status) : "timeout";
 }
 
 // Sends one request and returns the text of the reply.
@@ -65,12 +73,12 @@ export async function askLlm(system: string, userContent: string): Promise<strin
         throw userFacingError("The AI service rejected the API key. Check GEMINI_API_KEY.", 503);
       }
       if (!isTemporary(err)) throw err;
-      console.warn(`LLM model ${model} unavailable (${(err as ApiError).status}), trying next`);
+      console.warn(`LLM model ${model} unavailable (${describe(err)}), trying next`);
       lastError = err;
     }
   }
 
-  const status = (lastError as ApiError).status === 429 ? 429 : 503;
+  const status = lastError instanceof ApiError && lastError.status === 429 ? 429 : 503;
   throw userFacingError("The AI service is busy right now (free tier). Try again in a minute.", status);
 }
 

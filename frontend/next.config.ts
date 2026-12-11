@@ -8,6 +8,11 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   // Small self-contained server build for the Docker image
   output: "standalone",
+  experimental: {
+    // The /api proxy gives up after 30 s by default, but a chat answer can take
+    // up to ~40 s when the main Gemini model is slow and we fall back (see backend/src/llm.ts).
+    proxyTimeout: 60_000,
+  },
   turbopack: {
     rules: {
       "*.css": {
